@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibecoding Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool with a game-studio wink: a dev-planning screen from a studio management game
+   IDEA the "project planner" screen of a game-dev tycoon game, with honest real-world numbers
+   PICTURE live hour bars per discipline (human / AI-assisted / AI debt) with a no-AI ghost marker, big readouts above
+   COLOUR white or near-black ground, ink, human blue #2643e9, AI coral #ff4d2e, debt mustard #d99a00
+   TYPE Pixelify Sans for title and readouts + Inter for everything else
+   LAYOUT laptop: controls left 380px, sticky results right; phone: title, results, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1117);--ink:light-dark(#14161c,#eceef3);--mute:light-dark(#5d6270,#9aa0ad);--panel:light-dark(#f3f4f7,#181b23);--line:light-dark(#dcdfe6,#2a2f3b);--hum:light-dark(#2643e9,#6f86ff);--ai:light-dark(#ff4d2e,#ff6a4f);--debt:light-dark(#d99a00,#f0b429);--good:light-dark(#0e8a4f,#3ccf86);--bad:light-dark(#c4231a,#ff6b61)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-bottom:4px solid var(--ink);padding-bottom:18px}
+h1{font:700 clamp(32px,5vw,50px)/1.05 "Pixelify Sans",monospace;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--ai)}
+.sub{margin:8px 0 0;color:var(--mute);max-width:70ch}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hum);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+.main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;align-items:start}
+.ctl fieldset{border:1px solid var(--line);background:var(--panel);border-radius:10px;margin:0 0 14px;padding:12px 14px 6px}
+legend{font:700 18px "Pixelify Sans",monospace;padding:0 6px}
+.f{margin:0 0 12px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.f label output{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap;font-weight:500}
+select,input[type=number]{width:100%;font:16px Inter,sans-serif;min-height:40px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ai);height:28px;margin:2px 0 0}
+.hum-r input[type=range]{accent-color:var(--hum)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:0 0 12px}
+.chk input{width:20px;height:20px;accent-color:var(--hum)}
+.hint{font-size:13px;color:var(--mute);margin:-6px 0 12px}
+.res{position:sticky;top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-bottom:18px}
+.k{border-top:4px solid var(--ink);padding-top:6px}
+.k b{display:block;font:700 clamp(26px,3.2vw,38px)/1.1 "Pixelify Sans",monospace;white-space:nowrap}
+.k small{display:block;font-size:13px;color:var(--mute)}
+.k .d{font-size:13px;font-weight:600;white-space:nowrap}
+.up{color:var(--good)}.down{color:var(--bad)}
+h2{font:700 22px/1.2 "Pixelify Sans",monospace;margin:18px 0 8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.bar .t{position:relative;height:22px;background:var(--panel);border-radius:3px}
+.bar .seg{position:absolute;top:0;bottom:0}
+.bar .ghost{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--ink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.debt{background:repeating-linear-gradient(135deg,var(--debt) 0 5px,color-mix(in srgb,var(--debt) 55%,transparent) 5px 8px)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td{padding:5px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:700;border-bottom:2px solid var(--ink)}
+.range{position:relative;height:46px;margin:6px 0 4px}
+.range .ax{position:absolute;left:0;right:0;top:20px;height:6px;background:var(--panel);border-radius:3px}
+.range .span{position:absolute;top:16px;height:14px;background:color-mix(in srgb,var(--good) 35%,transparent);border-radius:3px}
+.range .mid{position:absolute;top:10px;width:4px;height:26px;background:var(--good);border-radius:2px}
+.range .be{position:absolute;top:4px;height:38px;border-left:2px dashed var(--bad)}
+.range .lb{position:absolute;top:-2px;font-size:12px;color:var(--bad);white-space:nowrap;transform:translateX(4px)}
+.rv{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);gap:8px;flex-wrap:wrap}
+.rv b{color:var(--ink);font-variant-numeric:tabular-nums}
+ul.w{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ul.w li{padding:8px 12px;border-left:4px solid var(--mute);background:var(--panel);font-size:14px;border-radius:0 6px 6px 0}
+ul.w li.bad{border-color:var(--bad)}ul.w li.warn{border-color:var(--debt)}ul.w li.info{border-color:var(--hum)}
+.how{border-top:4px solid var(--ink);margin-top:20px}
+.how .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:12px 32px}
+.how h3{font:700 18px "Pixelify Sans",monospace;margin:14px 0 4px}
+.how p{margin:0 0 8px;font-size:15px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+.copied{font-size:13px;color:var(--good);margin-left:8px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.res{position:static;order:-1}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.bar{grid-template-columns:6.5em minmax(0,1fr) 4.5em;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.bar .seg{transition:left .35s,width .35s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Vibecoding <span>Simulator</span></h1>
+  <p class="sub">Describe the game you want and how much of it you will hand to AI. The simulator estimates hours, calendar time, cost, quality and first-year revenue, and compares it with building the same game without AI.</p>
+  <div class="presets" id="presets"></div>
+</div></header>
+
+<main class="band"><div class="wrap main">
+  <form class="ctl" id="ctl" autocomplete="off">
+    <fieldset><legend>The game</legend>
+      <div class="f"><label for="genre">Genre</label><select id="genre"></select></div>
+      <div class="f"><label for="tier">Quality target</label><select id="tier"></select></div>
+      <div class="f"><label for="playtime">Play time <output id="o-playtime"></output></label><input type="range" id="playtime" min="0" max="100" step="1"></div>
+      <div class="f"><label for="art">Art style</label><select id="art"></select></div>
+      <div class="f"><label for="platform">Platform</label><select id="platform"></select></div>
+      <div class="f"><label for="mp">Players</label><select id="mp"></select></div>
+      <div class="f"><label for="langs">Languages <output id="o-langs"></output></label><input type="range" id="langs" min="1" max="10" step="1"></div>
+    </fieldset>
+    <fieldset><legend>AI share of each job</legend>
+      <p class="hint">0% means you do it by hand; 100% means AI produces it and you prompt, review and fix.</p>
+      <div id="aiF"></div>
+      <div class="f"><label for="plan">AI plan</label><select id="plan"></select></div>
+    </fieldset>
+    <fieldset class="hum-r"><legend>You and your team</legend>
+      <div class="f"><label for="codeSkill">Coding skill</label><select id="codeSkill"></select></div>
+      <div class="f"><label for="artSkill">Art skill</label><select id="artSkill"></select></div>
+      <div class="f"><label for="team">Team size <output id="o-team"></output></label><input type="range" id="team" min="1" max="12" step="1"></div>
+      <div class="f"><label for="hpw">Hours per person per week <output id="o-hpw"></output></label><input type="range" id="hpw" min="5" max="60" step="1"></div>
+      <label class="chk"><input type="checkbox" id="countLabor"> Count our time as a cost</label>
+      <div class="f"><label for="rate">Hourly wage <output id="o-rate"></output></label><input type="range" id="rate" min="0" max="100" step="1"></div>
+    </fieldset>
+    <fieldset class="hum-r"><legend>Business</legend>
+      <div class="f"><label for="price">Price <output id="o-price"></output></label><input type="range" id="price" min="0" max="70" step="1"></div>
+      <div class="f"><label for="marketing">Marketing budget (USD)</label><input type="number" id="marketing" min="0" step="100"></div>
+      <div class="f"><label for="assets">Assets, plugins and tools (USD)</label><input type="number" id="assets" min="0" step="50"></div>
+    </fieldset>
+    <button type="button" id="copy">Copy summary</button><span class="copied" id="copied"></span>
+  </form>
+
+  <section class="res" aria-live="polite">
+    <div class="kpis" id="kpis"></div>
+    <h2>Where the hours go</h2>
+    <div class="legend"><span><i style="background:var(--hum)"></i>You, by hand</span><span><i style="background:var(--ai)"></i>Prompting and reviewing AI</span><span><i class="debt"></i>Fixing AI code (debt)</span><span><i style="border-left:2px dashed var(--ink);border-radius:0;width:2px"></i>Same job without AI</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="two">
+      <div><h2>Cost</h2><table id="costT"></table></div>
+      <div><h2>First-year revenue</h2><div class="range" id="range"></div><div class="rv" id="rv"></div><p class="hint" style="margin-top:8px" id="units"></p></div>
+    </div>
+    <h2>Risks the model sees</h2>
+    <ul class="w" id="warn"></ul>
+  </section>
+</div></main>
+
+<section class="band how"><div class="wrap">
+  <h2 style="margin-top:0">How the simulator works</h2>
+  <div class="cols">
+    <div><h3>1. Baseline hours</h3><p>A reference game (polished 2D pixel-art platformer, about 2 hours long, single-player, PC) takes one intermediate developer about 1,090 hours without AI: design 120, programming 400, art 350, audio 80, writing 40, testing 100.</p></div>
+    <div><h3>2. Scale to your game</h3><p>Each job is multiplied by the genre, quality target, art style, platform and multiplayer factors. Content jobs (art, audio, writing) grow with play time as <code>(hours/2)^0.75</code>; programming grows slowly, <code>(hours/2)^0.3</code>, because systems are reused. Each extra language adds 35% writing.</p></div>
+    <div><h3>3. Split human and AI work</h3><p>For an AI share <code>s</code>, the human part is <code>base × (1−s) × skill speed</code>. The AI part still costs time: <code>base × s × effort × review</code>, where effort is how much of the original time remains for prompting and checking (code 25%, art 20%, testing 70%). Less skilled reviewers need longer.</p></div>
+    <div><h3>4. Vibe-coding debt</h3><p>AI code you can't fully read needs bug fixing: <code>code hours × s × debt rate × context</code>. The context factor rises once the codebase passes about 6,000 lines (22 lines per programming hour), the point where an AI model can no longer see the whole project in its context window. Testing also grows 30% with full AI code.</p></div>
+    <div><h3>5. Time, cost, quality</h3><p>Weeks = hours ÷ (team × hours per week × efficiency), with efficiency <code>1/(1+0.08×(team−1))</code>. AI cost is the plan price per seat per month, plus API rates (400k tokens per AI hour at $6 per million) beyond the plan's limit. Quality averages human and AI output quality per job, weighted by how much each job matters to players.</p></div>
+    <div><h3>6. Revenue</h3><p>Median first-year copies start from a typical figure for the quality target (indie: 2,000) and are multiplied by genre demand, platform reach, <code>(quality/75)^3</code>, price <code>(15/price)^0.7</code> and marketing. Mostly-AI visible content gets ×0.85. Each copy nets 70% after the store's cut, minus 15% for tax and refunds. The range shows 0.2× to 4× the median.</p></div>
+  </div>
+  <p class="note">All figures are rough planning estimates from a transparent rule-based model, not predictions. Every constant is an assumption you can question; game sales in particular vary far more than any formula can show.</p>
+</div></section>
+
+<script>
+/*MODEL*/
+{
+const $ = id => document.getElementById(id);
+const PT = [0.1,0.25,0.5,0.75,1,1.5,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,80,100];
+const ptFromSlider = v => { const i = v / 100 * (PT.length - 1); const a = Math.floor(i), b = Math.min(PT.length - 1, a + 1); return +(PT[a] + (PT[b] - PT[a]) * (i - a)).toFixed(2); };
+const sliderFromPt = h => { let best = 0, bd = 1e9; for (let v = 0; v <= 100; v++) { const d = Math.abs(ptFromSlider(v) - h); if (d < bd) { bd = d; best = v; } } return best; };
+
+const PRESETS = {
+  'Weekend game jam': {genre:'puzzle',tier:'jam',playtime:.25,art:'min',platform:'web',mp:'none',langs:1,team:1,hpw:30,codeSkill:'beg',artSkill:'none',rate:0,countLabor:false,ai:{design:50,code:90,art:80,audio:80,writing:60,qa:20},plan:'pro',price:0,marketing:0,assets:0},
+  'Solo indie on Steam': {genre:'platformer',tier:'indie',playtime:3,art:'pixel',platform:'pc',mp:'none',langs:2,team:1,hpw:25,codeSkill:'mid',artSkill:'hobby',rate:25,countLabor:true,ai:{design:30,code:60,art:40,audio:70,writing:40,qa:20},plan:'max',price:12,marketing:1000,assets:200},
+  'All-AI dream RPG': {genre:'rpg',tier:'premium',playtime:20,art:'lowpoly',platform:'pc',mp:'none',langs:1,team:1,hpw:30,codeSkill:'none',artSkill:'none',rate:20,countLabor:true,ai:{design:90,code:95,art:90,audio:90,writing:90,qa:70},plan:'ultra',price:25,marketing:3000,assets:500},
+  'Small studio, AA shooter': {genre:'shooter',tier:'aa',playtime:10,art:'real',platform:'console',mp:'online',langs:5,team:8,hpw:40,codeSkill:'exp',artSkill:'pro',rate:45,countLabor:true,ai:{design:20,code:40,art:30,audio:30,writing:30,qa:30},plan:'api',price:40,marketing:100000,assets:20000}
+};
+const DEF = 'Solo indie on Steam';
+
+const fill = (id, obj) => { $(id).innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join(''); };
+fill('genre', M.genre); fill('tier', M.tier); fill('art', M.art); fill('platform', M.platform); fill('mp', M.mp);
+fill('plan', M.plans); fill('codeSkill', M.codeSkill); fill('artSkill', M.artSkill);
+$('aiF').innerHTML = M.D.map(d => `<div class="f"><label for="ai-${d}">${M.names[d]} <output id="o-ai-${d}"></output></label><input type="range" id="ai-${d}" min="0" max="100" step="5"></div>`).join('');
+$('presets').innerHTML = Object.keys(PRESETS).map(n => `<button type="button" data-p="${n}">${n}</button>`).join('');
+
+const money = x => { const a = Math.abs(x), sg = x < 0 ? '−' : ''; return sg + (a >= 1e6 ? '$' + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e4 ? '$' + Math.round(a / 1e3) + 'k' : '$' + Math.round(a).toLocaleString('en-US')); };
+const num = x => Math.round(x).toLocaleString('en-US');
+const dur = w => w < 1.5 ? `${Math.max(1, Math.round(w * 7))} days` : w < 10 ? `${w.toFixed(1)} wk` : w < 104 ? `${(w / 4.33).toFixed(1)} mo` : `${(w / 52).toFixed(1)} yr`;
+const ptLabel = h => h < 1 ? `${Math.round(h * 60)} min` : `${h} h`;
+
+function setForm(p) {
+  for (const k of ['genre','tier','art','platform','mp','plan','codeSkill','artSkill']) $(k).value = p[k];
+  for (const k of ['langs','team','hpw','rate','price','marketing','assets']) $(k).value = p[k];
+  $('playtime').value = sliderFromPt(p.playtime);
+  $('countLabor').checked = p.countLabor;
+  for (const d of M.D) $('ai-' + d).value = p.ai[d] ?? 0;
+}
+function getForm() {
+  const p = {};
+  for (const k of ['genre','tier','art','platform','mp','plan','codeSkill','artSkill']) p[k] = $(k).value;
+  for (const k of ['langs','team','hpw','rate','price']) p[k] = +$(k).value;
+  p.marketing = Math.max(0, +$('marketing').value || 0); p.assets = Math.max(0, +$('assets').value || 0);
+  p.playtime = ptFromSlider(+$('playtime').value);
+  p.countLabor = $('countLabor').checked;
+  p.ai = {}; for (const d of M.D) p.ai[d] = +$('ai-' + d).value;
+  return p;
+}
+
+let last = null;
+function render() {
+  const p = getForm();
+  $('o-playtime').textContent = ptLabel(p.playtime); $('o-langs').textContent = p.langs;
+  $('o-team').textContent = p.team === 1 ? 'solo' : p.team + ' people'; $('o-hpw').textContent = p.hpw + ' h';
+  $('o-rate').textContent = '$' + p.rate + '/h'; $('rate').disabled = !p.countLabor;
+  $('o-price').textContent = p.price ? '$' + p.price : 'Free';
+  for (const d of M.D) $('o-ai-' + d).textContent = p.ai[d] + '%';
+
+  const r = simulate(p), b = simulate({ ...p, ai: {} });
+  last = { p, r, b };
+  const pct = (x, y) => y ? Math.round((x - y) / y * 100) : 0;
+  const delta = (x, y, lowerIsGood, unit = '%') => { if (!y && x) return `<span class="d ${lowerIsGood ? 'down' : 'up'}">+${money(x)} vs no AI</span>`; const v = pct(x, y); if (!v) return '<span class="d">same as no AI</span>'; const good = lowerIsGood ? v < 0 : v > 0; return `<span class="d ${good ? 'up' : 'down'}">${v > 0 ? '+' : ''}${v}${unit} vs no AI</span>`; };
+  const qd = Math.round(r.q - b.q);
+  $('kpis').innerHTML = [
+    ['Development time', dur(r.weeks), `${num(r.hours)} hours of work`, delta(r.hours, b.hours, true)],
+    ['Total cost', money(r.totalCost), p.countLabor ? 'including wages' : 'cash only, time unpaid', delta(r.totalCost, b.totalCost, true)],
+    ['Quality score', Math.round(r.q) + '/100', 'player-facing polish', qd ? `<span class="d ${qd > 0 ? 'up' : 'down'}">${qd > 0 ? '+' : ''}${qd} pts vs no AI</span>` : '<span class="d">same as no AI</span>'],
+    [p.price ? 'Median profit, year 1' : 'Revenue', p.price ? money(r.profit) : 'Free', p.price ? `${money(r.rev.mid)} revenue` : 'released free', p.price ? `<span class="d ${r.profit >= 0 ? 'up' : 'down'}">${r.profit >= 0 ? 'profitable' : 'loss'}</span>` : '']
+  ].map(([l, v, s, d]) => `<div class="k"><small>${l}</small><b>${v}</b><small>${s}</small>${d}</div>`).join('');
+
+  const mx = Math.max(...M.D.map(d => Math.max(r.rows[d].total, b.rows[d].total)), 1);
+  $('bars').innerHTML = M.D.map(d => {
+    const x = r.rows[d], w = v => (v / mx * 100).toFixed(2) + '%';
+    return `<div class="bar"><span>${M.names[d]}</span><div class="t">
+      <div class="seg" style="left:0;width:${w(x.human)};background:var(--hum)"></div>
+      <div class="seg" style="left:${w(x.human)};width:${w(x.ai)};background:var(--ai)"></div>
+      <div class="seg debt" style="left:${w(x.human + x.ai)};width:${w(x.debt)}"></div>
+      <div class="ghost" style="left:${w(b.rows[d].total)}" title="Without AI: ${num(b.rows[d].total)} h"></div></div>
+      <span class="v">${num(x.total)} h</span></div>`;
+  }).join('');
+
+  const c = r.cost, rowsC = [
+    ['Wages', c.labor], ['AI subscriptions and tokens', c.ai], ['AI image and audio tools', c.media], ['Assets and tools', c.assets],
+    ['Store and platform fees', c.store], ['Servers (12 months)', c.servers], ['Marketing', c.marketing]
+  ].filter(([, v]) => v > 0);
+  $('costT').innerHTML = rowsC.map(([l, v]) => `<tr><td>${l}</td><td>${money(v)}</td></tr>`).join('') + `<tr class="tot"><td>Total</td><td>${money(r.totalCost)}</td></tr>` +
+    `<tr><td>Tokens used (est.)</td><td>${r.tokens >= 1e6 ? (r.tokens / 1e6).toFixed(r.tokens >= 1e8 ? 0 : 1) + 'M' : num(r.tokens / 1e3) + 'k'}</td></tr>`;
+
+  if (!p.price) { $('range').innerHTML = ''; $('rv').innerHTML = '<span>Released free, so no sales revenue. Set a price to see a forecast.</span>'; $('units').textContent = ''; }
+  else {
+    const top = Math.max(r.rev.high, r.totalCost) * 1.08, X = v => (v / top * 100).toFixed(2) + '%';
+    const beLeft = r.totalCost / top * 100;
+    $('range').innerHTML = `<div class="ax"></div><div class="span" style="left:${X(r.rev.low)};width:${X(r.rev.high - r.rev.low)}"></div><div class="mid" style="left:calc(${X(r.rev.mid)} - 2px)"></div><div class="be" style="left:${X(r.totalCost)}"></div><span class="lb" style="left:${beLeft.toFixed(2)}%;${beLeft > 60 ? 'transform:translateX(calc(-100% - 4px))' : ''}">break-even</span>`;
+    $('rv').innerHTML = `<span>Low <b>${money(r.rev.low)}</b></span><span>Median <b>${money(r.rev.mid)}</b></span><span>High <b>${money(r.rev.high)}</b></span>`;
+    $('units').textContent = `About ${num(r.units)} copies in the median case; ${isFinite(r.breakEven) ? num(r.breakEven) : '—'} needed to break even. Each copy nets ${money(r.netPerUnit)}.`;
+  }
+
+  const w = warnings(p, r);
+  const saved = b.hours - r.hours;
+  if (saved > 0) w.unshift(['info', `AI saves about ${num(saved)} hours (${Math.round(saved / b.hours * 100)}%) compared with building this game by hand.`]);
+  else if (saved < 0) w.unshift(['bad', `With these settings AI makes the project ${num(-saved)} hours longer than building it by hand.`]);
+  $('warn').innerHTML = w.map(([k, t]) => `<li class="${k}">${t}</li>`).join('');
+
+  document.querySelectorAll('#presets button').forEach(bt => bt.classList.toggle('on', JSON.stringify(PRESETS[bt.dataset.p]) === JSON.stringify(p)));
+  try { localStorage.setItem('vibesim', JSON.stringify(p)); } catch (e) {}
+}
+
+$('ctl').addEventListener('input', render);
+$('ctl').addEventListener('change', render);
+$('ctl').addEventListener('submit', e => e.preventDefault());
+$('presets').addEventListener('click', e => { const n = e.target.dataset?.p; if (n) { setForm(PRESETS[n]); render(); } });
+$('copy').addEventListener('click', async () => {
+  if (!last) return;
+  const { p, r, b } = last;
+  const txt = [`Vibecoding Simulator: ${M.tier[p.tier].label} ${M.genre[p.genre].label}, ${ptLabel(p.playtime)}, ${M.art[p.art].label}, ${M.platform[p.platform].label}`,
+    `AI share: ` + M.D.map(d => `${M.names[d]} ${p.ai[d]}%`).join(', '),
+    `Time: ${dur(r.weeks)} (${num(r.hours)} h) vs ${dur(b.weeks)} without AI`,
+    `Cost: ${money(r.totalCost)} vs ${money(b.totalCost)} without AI`,
+    `Quality: ${Math.round(r.q)}/100 vs ${Math.round(b.q)}/100 without AI`,
+    p.price ? `Revenue year 1: ${money(r.rev.low)} to ${money(r.rev.high)}, median ${money(r.rev.mid)}; profit ${money(r.profit)}` : 'Released free'].join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copied').textContent = 'Copied'; } catch (e) { $('copied').textContent = 'Copy blocked by the browser'; }
+  setTimeout(() => $('copied').textContent = '', 2000);
+});
+
+let start = PRESETS[DEF];
+try { const s = JSON.parse(localStorage.getItem('vibesim')); if (s && M.genre[s.genre] && s.ai) start = s; } catch (e) {}
+setForm(start); render();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibecoding Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool with a game-studio wink: the project planner screen of a studio management game
+   IDEA pick a famous game like a cartridge from a shelf, then tune your own version of it
+   PICTURE cartridge shelf of reference games up top; live hour bars with a no-AI ghost marker beside the inputs
+   COLOUR white / near-black ground, ink, human blue #2643e9, AI coral #ff4d2e, debt mustard #d99a00, cartridge hues per game
+   TYPE Pixelify Sans for titles and readouts + Inter for everything else
+   LAYOUT laptop: slim header, cartridge shelf, then inputs left (380px) and sticky results right; phone: header, shelf, inputs, results, sticky summary bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1117);--ink:light-dark(#14161c,#eceef3);--mute:light-dark(#5d6270,#9aa0ad);--panel:light-dark(#f3f4f7,#181b23);--line:light-dark(#dcdfe6,#2a2f3b);--hum:light-dark(#2643e9,#6f86ff);--ai:light-dark(#ff4d2e,#ff6a4f);--debt:light-dark(#d99a00,#f0b429);--good:light-dark(#0e8a4f,#3ccf86);--bad:light-dark(#c4231a,#ff6b61)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+header{border-bottom:4px solid var(--ink);padding:14px 0 12px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px}
+h1{font:700 clamp(28px,4vw,40px)/1.05 "Pixelify Sans",monospace;margin:0}
+h1 span{color:var(--ai)}
+.sub{margin:0;color:var(--mute);font-size:15px;flex:1 1 30em}
+h2{font:700 21px/1.2 "Pixelify Sans",monospace;margin:18px 0 8px}
+.step{font:700 15px Inter,sans-serif;margin:14px 0 8px}
+.shelf{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px}
+.cart{flex:0 0 172px;scroll-snap-align:start;text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:10px 10px 4px 4px;padding:0;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.cart .lab{background:var(--h);color:#fff;padding:8px 10px 10px;font:700 18px/1.1 "Pixelify Sans",monospace;min-height:62px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.cart .lab small{font:500 12px Inter,sans-serif;opacity:.92}
+.cart .meta{padding:8px 10px;font-size:13px;line-height:1.4;color:var(--mute)}
+.cart .meta b{color:var(--ink);font-weight:600}
+.cart[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.cart:focus-visible{outline:3px solid var(--hum);outline-offset:2px}
+.scope{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:6px}
+.scope label{font-weight:600;font-size:15px}
+.scope output{font:700 22px "Pixelify Sans",monospace;white-space:nowrap}
+.scope p{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
+.main{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:28px;align-items:start;padding-bottom:30px}
+fieldset{border:1px solid var(--line);background:var(--panel);border-radius:10px;margin:0 0 12px;padding:10px 14px 4px}
+legend{font:700 17px "Pixelify Sans",monospace;padding:0 6px}
+.f{margin:0 0 11px}
+.f label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.f label output{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap;font-weight:500}
+select,input[type=number]{width:100%;font:16px Inter,sans-serif;min-height:40px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ai);height:28px;margin:2px 0 0}
+.hum-r input[type=range],.scope input{accent-color:var(--hum)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600;margin:0 0 11px}
+.chk input{width:20px;height:20px;accent-color:var(--hum)}
+.hint{font-size:13px;color:var(--mute);margin:-4px 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+button{font:600 14px Inter,sans-serif;min-height:38px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{background:var(--panel)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hum);outline-offset:2px}
+.res{position:sticky;top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.k{border-top:4px solid var(--ink);padding-top:6px}
+.k b{display:block;font:700 clamp(24px,3vw,34px)/1.1 "Pixelify Sans",monospace;white-space:nowrap}
+.k small{display:block;font-size:13px;color:var(--mute)}
+.k .d{font-size:13px;font-weight:600;white-space:nowrap}
+.up{color:var(--good)}.down{color:var(--bad)}
+.reality{margin:14px 0 0;padding:10px 12px;border-left:4px solid var(--h,var(--ink));background:var(--panel);font-size:14px;border-radius:0 6px 6px 0}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.bar .t{position:relative;height:22px;background:var(--panel);border-radius:3px}
+.bar .seg{position:absolute;top:0;bottom:0}
+.bar .ghost{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px dashed var(--ink)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.debt{background:repeating-linear-gradient(135deg,var(--debt) 0 5px,color-mix(in srgb,var(--debt) 55%,transparent) 5px 8px)}
+.meter{position:relative;height:16px;background:var(--panel);border-radius:3px;margin:6px 0 4px;overflow:hidden}
+.meter i{position:absolute;top:0;bottom:0;left:0;background:var(--hum)}
+.meter i.over{background:var(--bad)}
+.meter s{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:5px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:10px}
+tr.tot td{font-weight:700;border-bottom:2px solid var(--ink)}
+sup a{font-size:11px;color:var(--hum);text-decoration:none;font-weight:600;margin-left:1px}
+ul.w{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ul.w li{padding:8px 12px;border-left:4px solid var(--mute);background:var(--panel);font-size:14px;border-radius:0 6px 6px 0}
+ul.w li.bad{border-color:var(--bad)}ul.w li.warn{border-color:var(--debt)}ul.w li.info{border-color:var(--hum)}
+.how{border-top:4px solid var(--ink);padding:10px 0 40px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:4px 32px}
+.how h3{font:700 17px "Pixelify Sans",monospace;margin:14px 0 4px}
+.how p{margin:0 0 8px;font-size:15px}
+.scroll{overflow-x:auto}
+.assum td:first-child{padding-right:12px}
+.assum td:last-child,.assum th:last-child{white-space:normal;text-align:left;min-width:7em}
+ol.src{padding-left:2em;font-size:14px;columns:2 26em;column-gap:32px}
+ol.src li{break-inside:avoid;margin-bottom:4px;overflow-wrap:anywhere}
+ol.src a{color:var(--hum)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:4px;background:color-mix(in srgb,var(--debt) 25%,transparent)}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--panel);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+.copied{font-size:13px;color:var(--good);margin-left:8px}
+.sticky{display:none}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.res{position:static}.two{grid-template-columns:minmax(0,1fr)}
+.sticky{display:flex;position:sticky;bottom:0;z-index:5;gap:14px;justify-content:space-around;background:var(--ink);color:var(--bg);padding:8px 12px;font-size:13px}
+.sticky b{font:700 17px "Pixelify Sans",monospace;display:block;white-space:nowrap}}
+@media(max-width:480px){.bar{grid-template-columns:6.5em minmax(0,1fr) 4.5em;font-size:13px}.cart{flex-basis:150px}}
+@media(prefers-reduced-motion:no-preference){.bar .seg,.meter i{transition:left .35s,width .35s}}
+
+.side{position:fixed;left:0;top:0;bottom:0;width:76px;background:var(--ink);color:var(--bg);display:flex;flex-direction:column;gap:4px;padding:10px 6px;z-index:10}
+.side a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border-radius:8px;color:var(--bg);text-decoration:none;font:600 11px/1.2 Inter,sans-serif;text-align:center;opacity:.72}
+.side a svg{width:24px;height:24px}
+.side a:hover{opacity:1;background:color-mix(in srgb,var(--bg) 12%,transparent)}
+.side a[aria-current=page]{opacity:1;background:var(--ai);color:#fff}
+.side a:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+body{padding-left:76px}
+.view[hidden]{display:none}
+.ind-top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin:14px 0 6px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.yearbox{display:flex;align-items:center;gap:10px;flex:1 1 320px;max-width:560px}
+.yearbox output{font:700 clamp(40px,6vw,64px)/1 "Pixelify Sans",monospace;min-width:3.2ch;font-variant-numeric:tabular-nums}
+.yearbox input{flex:1;accent-color:var(--ai)}
+.yearbox button{min-width:40px;padding:0}
+.ind-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:24px;align-items:start}
+.vchart{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,2vw,22px);height:clamp(260px,42vh,380px);padding:24px 0 0 34px;border-bottom:2px solid var(--ink);background:linear-gradient(to top,var(--line) 1px,transparent 1px) 0 100%/100% 25% repeat-y}
+.vchart .ax{position:absolute;left:0;font-size:12px;color:var(--mute);transform:translateY(50%)}
+.vcol{position:relative;height:100%;display:flex;align-items:flex-end}
+.vtrack{position:relative;width:100%;height:100%;background:color-mix(in srgb,var(--hum) 10%,transparent);border-radius:6px 6px 0 0;overflow:visible}
+.vfill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,color-mix(in srgb,var(--ai) 82%,#000),var(--ai));border-radius:6px 6px 0 0;transition:height .9s cubic-bezier(.2,.9,.25,1.15)}
+.vrng{position:absolute;left:50%;width:14px;margin-left:-7px;border:2px solid var(--ink);border-left:0;border-right:0;transition:opacity .4s}
+.vrng::before{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid var(--ink)}
+.vval{position:absolute;left:50%;transform:translate(-50%,0);margin-bottom:2px;font:700 clamp(15px,2vw,20px) "Pixelify Sans",monospace;white-space:nowrap;transition:bottom .9s cubic-bezier(.2,.9,.25,1.15)}
+.vlabels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,2vw,22px);padding-left:34px;margin-top:6px;font-size:13px;font-weight:600;text-align:center;line-height:1.25}
+.big b{display:block;font:700 clamp(40px,5vw,56px)/1 "Pixelify Sans",monospace;color:var(--ai)}
+.big b.h{color:var(--hum)}
+.big{border-top:4px solid var(--ink);padding-top:6px;margin-bottom:14px}
+.big small{display:block;font-size:13px;color:var(--mute)}
+.spark{position:relative;height:120px}
+.spark svg{position:absolute;inset:0;width:100%;height:100%}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px;margin:8px 0}
+.facts div{background:var(--panel);border-left:4px solid var(--hum);padding:8px 12px;font-size:14px;border-radius:0 6px 6px 0}
+.note{background:color-mix(in srgb,var(--debt) 18%,transparent);border-radius:8px;padding:8px 12px;font-size:14px;margin:10px 0}
+@media(max-width:860px){.ind-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){body{padding-left:0;padding-top:52px}.side{bottom:auto;right:0;width:auto;height:52px;flex-direction:row;padding:6px 10px;gap:8px}.side a{flex-direction:row;font-size:13px;padding:6px 12px}.side a svg{width:20px;height:20px}.vchart{padding-left:28px}.vlabels{padding-left:28px;font-size:11px}}
+@media(prefers-reduced-motion:reduce){.vfill,.vval,.vrng{transition:none}}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Pages">
+  <a href="#simulator" data-v="sim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="13" r="1" fill="currentColor"/></svg>Simulator</a>
+  <a href="#industry" data-v="ind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Industry 2025–50</a>
+</nav>
+<div class="view" id="view-sim">
+<header><div class="wrap">
+  <h1>Vibecoding <span>Simulator</span></h1>
+  <p class="sub">Pick a famous game as your quality target, decide how much AI does, and see the time, cost and risks compared with making it by hand.</p>
+</div></header>
+
+<div class="wrap">
+  <p class="step">1. Which game is your quality target?</p>
+  <div class="shelf" id="shelf" role="group" aria-label="Reference games"></div>
+  <div class="scope">
+    <label for="scope">How big is your game compared with <span id="refName"></span>?</label>
+    <output id="o-scope"></output>
+    <input type="range" id="scope" min="5" max="200" step="5" style="grid-column:1/-1">
+    <p id="scopeNote"></p>
+  </div>
+</div>
+
+<div class="wrap main">
+  <form id="ctl" autocomplete="off">
+    <p class="step">2. Set up your project</p>
+    <fieldset><legend>AI share of each job</legend>
+      <p class="hint">0% means you do it by hand; 100% means AI makes it and you prompt, review and fix.</p>
+      <div class="chips" id="aiPresets"></div>
+      <div id="aiF"></div>
+    </fieldset>
+    <fieldset><legend>AI tools</legend>
+      <div class="f"><label for="plan">Plan</label><select id="plan"></select></div>
+      <div class="f"><label for="model">Coding model</label><select id="model"></select></div>
+    </fieldset>
+    <fieldset class="hum-r"><legend>You and your team</legend>
+      <div class="f"><label for="codeSkill">Coding skill</label><select id="codeSkill"></select></div>
+      <div class="f"><label for="artSkill">Art skill</label><select id="artSkill"></select></div>
+      <div class="f"><label for="team">Team size <output id="o-team"></output></label><input type="range" id="team" min="1" max="12" step="1"></div>
+      <div class="f"><label for="hpw">Hours per person per week <output id="o-hpw"></output></label><input type="range" id="hpw" min="5" max="60" step="1"></div>
+      <label class="chk"><input type="checkbox" id="countLabor"> Count our time as a cost</label>
+      <div class="f"><label for="rate">Hourly wage <output id="o-rate"></output></label><input type="range" id="rate" min="0" max="100" step="1"></div>
+    </fieldset>
+    <fieldset><legend>Change the game</legend>
+      <p class="hint">These start from the reference game. Change them to make it your own.</p>
+      <div class="f"><label for="genre">Genre</label><select id="genre"></select></div>
+      <div class="f"><label for="art">Art style</label><select id="art"></select></div>
+      <div class="f"><label for="platform">Platform</label><select id="platform"></select></div>
+      <div class="f"><label for="mp">Players</label><select id="mp"></select></div>
+      <div class="f"><label for="langs">Languages <output id="o-langs"></output></label><input type="range" id="langs" min="1" max="10" step="1"></div>
+    </fieldset>
+    <fieldset class="hum-r"><legend>Business</legend>
+      <div class="f"><label for="price">Price <output id="o-price"></output></label><input type="range" id="price" min="0" max="70" step="1"></div>
+      <div class="f"><label for="marketing">Marketing budget (USD)</label><input type="number" id="marketing" min="0" step="100"></div>
+      <div class="f"><label for="assets">Assets, plugins and tools (USD)</label><input type="number" id="assets" min="0" step="50"></div>
+    </fieldset>
+    <button type="button" id="copy">Copy summary</button><span class="copied" id="copied"></span>
+  </form>
+
+  <section class="res" aria-live="polite">
+    <p class="step">3. Results</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="reality" id="reality"></div>
+    <h2>Where the hours go</h2>
+    <div class="legend"><span><i style="background:var(--hum)"></i>You, by hand</span><span><i style="background:var(--ai)"></i>Prompting and reviewing AI</span><span><i class="debt"></i>Fixing AI code</span><span><i style="border-left:2px dashed var(--ink);border-radius:0;width:2px"></i>Same job without AI</span></div>
+    <div class="bars" id="bars"></div>
+    <h2>Code vs the model's context window</h2>
+    <div class="meter" id="meter"></div>
+    <p class="hint" style="margin-top:4px" id="meterNote"></p>
+    <div class="two">
+      <div><h2>Cost</h2><table id="costT"></table></div>
+      <div><h2>First-year sales</h2><table id="revT"></table></div>
+    </div>
+    <h2>Risks the model sees</h2>
+    <ul class="w" id="warn"></ul>
+  </section>
+</div>
+
+<div class="sticky" id="sticky" aria-hidden="true"></div>
+
+<section class="how"><div class="wrap">
+  <h2>How the simulator works</h2>
+  <div class="cols">
+    <div><h3>1. Real hours from a real game</h3><p>Each reference game's total effort is estimated from its reported development time and team, times an assumed number of hours per week (shown under the shelf). Your scope slider scales that total. It is split across six jobs using genre and art-style weights, then adjusted when you change genre, art, platform, players or languages.</p></div>
+    <div><h3>2. Human work vs AI work</h3><p>For an AI share <code>s</code>, the human part is <code>hours × (1−s) × skill speed</code>. AI work still takes your time for prompting and checking: <code>hours × s × effort × review</code>. Anthropic estimates Claude cuts the median task's time by about 80%, not counting checking the result<sup><a href="#src-4">4</a></sup>, so programming keeps 25% of its time and testing keeps 70%.</p></div>
+    <div><h3>3. Vibe-coding debt</h3><p>AI code needs fixing: <code>code hours × s × skill debt × context × model</code>. Experts recover from AI trouble far more often than novices (15% vs 4% verified successes<sup><a href="#src-5">5</a></sup>), so the debt rate is 3.75× higher for non-coders. Weaker models get more debt in proportion to their SWE-bench Pro failure rate<sup><a href="#src-9">9</a></sup><sup><a href="#src-10">10</a></sup><sup><a href="#src-11">11</a></sup>.</p></div>
+    <div><h3>4. Tokens and the context window</h3><p>Lines of code become tokens at about 4 characters per token<sup><a href="#src-14">14</a></sup>, so about 10 tokens per line. Claude 5.5 models and GPT-5.5 have windows of about 1M tokens<sup><a href="#src-8">8</a></sup><sup><a href="#src-12">12</a></sup>, but recall drops as context fills up<sup><a href="#src-7">7</a></sup>, so the model assumes a quarter of the window works well for code. Past that, debt grows.</p></div>
+    <div><h3>5. Time and cost</h3><p>Weeks = hours ÷ (team × hours per week × efficiency). Plans cost their list price per person per month<sup><a href="#src-2">2</a></sup><sup><a href="#src-15">15</a></sup>. Usage past a plan's allowance, and API use, is priced from Claude Code's average of about $13 per developer per active day<sup><a href="#src-3">3</a></sup>, scaled by each model's token price<sup><a href="#src-1">1</a></sup><sup><a href="#src-12">12</a></sup>. Store fees come from Steam, Apple and Google<sup><a href="#src-17">17</a></sup><sup><a href="#src-19">19</a></sup><sup><a href="#src-20">20</a></sup>.</p></div>
+    <div><h3>6. Sales: three very different futures</h3><p>About half of 2025 Steam releases sold under 100 copies<sup><a href="#src-21">21</a></sup>, which is the "typical" row. The model's estimate grows with the square root of game size and is adjusted for quality, genre, platform, price and marketing. The reference game's real sales are shown for comparison only: those games are rare hits, and judging your chances by them is survivorship bias.</p></div>
+  </div>
+  <h3>Assumptions vs sourced numbers</h3>
+  <div class="scroll"><table class="assum" id="assumT"></table></div>
+  <h3>Sources</h3>
+  <ol class="src" id="srcL"></ol>
+  <p class="hint">All results are rough planning estimates from a transparent rule-based model, not predictions. Benchmark scores, prices and plans were checked on 1 December 2026 and change often.</p>
+</div></section>
+</div>
+
+<div class="view" id="view-ind" hidden>
+<header><div class="wrap">
+  <h1>How fast AI takes over <span>game-making</span></h1>
+  <p class="sub">Share of each job done by AI, 2025–2050, by type of game. Curves are fitted to real adoption data from Steam and GDC surveys; the range shows how uncertain the long run is.</p>
+</div></header>
+<div class="wrap">
+  <div class="ind-top">
+    <div class="seg" id="catSeg" role="group" aria-label="Category"></div>
+    <div class="yearbox">
+      <button type="button" id="yPrev" aria-label="Previous year">‹</button>
+      <output id="yOut">2030</output>
+      <input type="range" id="year" min="2025" max="2050" step="1" value="2030" aria-label="Year">
+      <button type="button" id="yNext" aria-label="Next year">›</button>
+    </div>
+  </div>
+  <p class="hint" id="catSub"></p>
+  <div class="ind-grid">
+    <div>
+      <div class="vchart" id="vchart" role="img" aria-label="Share of each job done by AI"></div>
+      <div class="vlabels" id="vlabels"></div>
+      <p class="hint" style="margin-top:8px">Bar: central estimate. Black bracket: low to high scenario. Pale blue: work still done by people.</p>
+    </div>
+    <div>
+      <div class="big"><small>Share of all production work done by AI</small><b id="kOverall"></b><small id="kRange"></small></div>
+      <div class="big"><small>Human hours for the same game, vs 2025</small><b class="h" id="kHuman"></b><small>central estimate</small></div>
+      <small style="font-size:13px;color:var(--mute)" id="sparkT"></small>
+      <div class="spark" id="spark"></div>
+      <small style="font-size:12px;color:var(--mute)">Dots: measured data. Line and band: fitted curve and its range.</small>
+    </div>
+  </div>
+  <h2>Why <span id="catName"></span> moves at this pace</h2>
+  <p id="catWhy" style="max-width:75ch"></p>
+  <div class="facts" id="catFacts"></div>
+  <h2>How the estimate is built</h2>
+  <div class="cols">
+    <div><h3>1. Adoption, fitted to data</h3><p>How many teams use AI follows an S-curve fitted by least squares to measured data. Indie uses the share of new Steam releases disclosing AI<sup><a href="#isrc-X-i5">·</a></sup>, which rose from 13.2% (2024) to 49.9% (Oct 2026). AAA and company titles use GDC's survey of game professionals<sup><a href="#isrc-X-i13">·</a></sup><sup><a href="#isrc-X-i14">·</a></sup><sup><a href="#isrc-X-i1">·</a></sup>, which rose only from 31% to 40% over three years. The fitted growth rate for professionals is about 7 to 8 times slower, though the two series measure different things (games vs people).</p></div>
+    <div><h3>2. Today's level for each category and job</h3><p>Each curve passes through a measured 2026 value: 49.9% for indie (Steam), 58% for free-to-play and 32% for premium games (GDC, Nov 2026)<sup><a href="#isrc-X-i1">·</a></sup>. That is multiplied by how often AI is used for each job: 63% of Steam disclosures cover art, 30% text, about 27% audio<sup><a href="#isrc-X-i5">·</a></sup>; 44% of developers use AI for code<sup><a href="#isrc-X-i4">·</a></sup>, 36% for design work<sup><a href="#isrc-X-i3">·</a></sup>.</p></div>
+    <div><h3>3. How much of a task AI does</h3><p>Where AI is used, it takes over about 80% of the task's time, Anthropic's estimate from 100,000 real conversations (not measured for game studios specifically)<sup><a href="#isrc-X-s4">·</a></sup>. Capability is not the bottleneck: OpenAI's GPT-5.5 already matches or beats professionals on 84.9% of well-specified GDPval tasks<sup><a href="#isrc-X-i10">·</a></sup>, up from 38.8% for GPT-5 eight months earlier (Aug 2025)<sup><a href="#isrc-X-i11">·</a></sup>. Adoption is the slow part.</p></div>
+    <div><h3>4. The range</h3><p>A few years of data cannot pin down where adoption stops. Fits with a ceiling of 60%, 86% and 100% match the data almost equally well (errors under 3 points), so the bracket on each bar shows the low and high fits. Treat anything after about 2030 as a scenario, not a forecast.</p></div>
+  </div>
+  <h3>Fitted curves and data</h3>
+  <div class="scroll"><table class="assum" id="fitT"></table></div>
+  <h3>Inputs per job</h3>
+  <div class="scroll"><table class="assum" id="reachT"></table></div>
+  <div class="note"><b>Known limits.</b> Steam data counts only games whose developers disclose AI, and coding tools no longer need disclosing<sup><a href="#isrc-X-i12">·</a></sup>, so real use is higher. The Steam numbers come from an independent analysis, not from Valve<sup><a href="#isrc-X-i5">·</a></sup>. GDC counts people, Steam counts games. Another survey found developer use of generative AI <i>falling</i> to 29% in early 2026<sup><a href="#isrc-X-i18">·</a></sup>, so even the direction of professional adoption is uncertain. Job weights, survey dates other than Oct 2023, and the explanations under "Why" are our assumptions or interpretations.</div>
+  <h3 style="font:700 17px 'Pixelify Sans',monospace">Sources for this page</h3>
+  <ol class="src" id="indSrc"></ol>
+</div>
+</div>
+
+<script src="src/model.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const SRC_IDS = Object.keys(SOURCES);
+const cite = ids => ids ? ids.split(',').map(i => { const n = SRC_IDS.indexOf(i.trim()) + 1; return n ? `<sup><a href="#src-${n}">${n}</a></sup>` : ''; }).join('') : '';
+const money = x => { const a = Math.abs(x), sg = x < 0 ? '−' : ''; return sg + (a >= 1e6 ? '$' + (a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e4 ? '$' + Math.round(a / 1e3) + 'k' : '$' + Math.round(a).toLocaleString('en-US')); };
+const num = x => Math.round(x).toLocaleString('en-US');
+const dur = w => w < 1.5 ? `${Math.max(1, Math.round(w * 7))} days` : w < 10 ? `${w.toFixed(1)} wk` : w < 104 ? `${(w / 4.33).toFixed(1)} mo` : `${(w / 52).toFixed(1)} yr`;
+
+const AIP = {
+  'No AI': { design: 0, code: 0, art: 0, audio: 0, writing: 0, qa: 0 },
+  'AI for code only': { design: 10, code: 70, art: 0, audio: 0, writing: 10, qa: 20 },
+  'Balanced': { design: 30, code: 60, art: 40, audio: 60, writing: 40, qa: 20 },
+  'Full vibe-coding': { design: 90, code: 95, art: 90, audio: 90, writing: 90, qa: 70 }
+};
+const DEF = { ref: 'balatro', scope: 50, genre: 'roguelike', art: 'pixel', platform: 'pc', mp: 'none', langs: 1, team: 1, hpw: 20, codeSkill: 'beg', artSkill: 'hobby', rate: 15, countLabor: false, ai: AIP['Balanced'], plan: 'claude_pro', model: 'sonnet', price: 10, marketing: 500, assets: 100 };
+
+const fill = (id, obj) => { $(id).innerHTML = Object.entries(obj).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join(''); };
+fill('genre', M.genre); fill('art', M.art); fill('platform', M.platform); fill('mp', M.mp);
+fill('plan', M.plans); fill('codeSkill', M.codeSkill); fill('artSkill', M.artSkill);
+$('aiF').innerHTML = M.D.map(d => `<div class="f"><label for="ai-${d}">${M.names[d]} <output id="o-ai-${d}"></output></label><input type="range" id="ai-${d}" min="0" max="100" step="5"></div>`).join('');
+$('aiPresets').innerHTML = Object.keys(AIP).map(n => `<button type="button" data-a="${n}">${n}</button>`).join('');
+$('shelf').innerHTML = Object.entries(M.refs).map(([k, r]) => `<button type="button" class="cart" data-r="${k}" aria-pressed="false" style="--h:${r.hue}">
+  <span class="lab">${r.name}<small>${r.year} · ${r.teamTxt}</small></span>
+  <span class="meta"><b>${r.time}</b><br>${r.sales}</span></button>`).join('');
+
+function fillModels(plan) {
+  const v = M.plans[plan].vendor, cur = $('model').value;
+  const ok = Object.entries(M.models).filter(([, m]) => v === 'any' || m.vendor === v);
+  $('model').innerHTML = ok.map(([k, m]) => `<option value="${k}">${m.label}</option>`).join('');
+  $('model').value = ok.some(([k]) => k === cur) ? cur : ok[0][0];
+}
+
+let state = { ...DEF };
+function setForm(p) {
+  for (const k of ['genre','art','platform','mp','plan','codeSkill','artSkill']) $(k).value = p[k];
+  fillModels(p.plan); if (M.models[p.model] && [...$('model').options].some(o => o.value === p.model)) $('model').value = p.model;
+  for (const k of ['langs','team','hpw','rate','price','marketing','assets','scope']) $(k).value = p[k];
+  $('countLabor').checked = p.countLabor;
+  for (const d of M.D) $('ai-' + d).value = p.ai[d] ?? 0;
+}
+function getForm() {
+  const p = { ref: state.ref };
+  for (const k of ['genre','art','platform','mp','plan','model','codeSkill','artSkill']) p[k] = $(k).value;
+  for (const k of ['langs','team','hpw','rate','price','scope']) p[k] = +$(k).value;
+  p.marketing = Math.max(0, +$('marketing').value || 0); p.assets = Math.max(0, +$('assets').value || 0);
+  p.countLabor = $('countLabor').checked;
+  p.ai = {}; for (const d of M.D) p.ai[d] = +$('ai-' + d).value;
+  return p;
+}
+function pickRef(k) {
+  const R = M.refs[k];
+  state = { ...getForm(), ref: k, genre: R.genre, art: R.art, platform: R.platform, mp: 'none', price: R.price || 0 };
+  setForm(state); render();
+}
+
+let last = null;
+function render() {
+  const p = getForm(); state = p;
+  const R = M.refs[p.ref];
+  document.querySelectorAll('.cart').forEach(c => c.setAttribute('aria-pressed', c.dataset.r === p.ref));
+  $('refName').textContent = R.name;
+  $('o-scope').textContent = p.scope + '%';
+  $('scopeNote').innerHTML = `${R.name}: ${R.teamTxt}, ${R.time}${R.play ? ', ' + R.play + ' of play' : ''}${cite(R.src.join(','))}. About ${num(R.hours)} person-hours (${R.hoursNote}). At ${p.scope}% your game is about <b>${num(R.hours * p.scope / 100)} hours</b> of skilled work.`;
+  $('o-langs').textContent = p.langs; $('o-team').textContent = p.team === 1 ? 'solo' : p.team + ' people';
+  $('o-hpw').textContent = p.hpw + ' h'; $('o-rate').textContent = '$' + p.rate + '/h'; $('rate').disabled = !p.countLabor;
+  $('o-price').textContent = p.price ? '$' + p.price : 'Free';
+  for (const d of M.D) $('o-ai-' + d).textContent = p.ai[d] + '%';
+
+  const r = simulate(p), b = simulate({ ...p, ai: {} });
+  last = { p, r, b };
+  const pct = (x, y) => y ? Math.round((x - y) / y * 100) : 0;
+  const delta = (x, y, lowerGood) => { if (!y && x) return `<span class="d ${lowerGood ? 'down' : 'up'}">+${money(x)} vs no AI</span>`; const v = pct(x, y); if (!v) return '<span class="d">same as no AI</span>'; const g = lowerGood ? v < 0 : v > 0; return `<span class="d ${g ? 'up' : 'down'}">${v > 0 ? '+' : ''}${v}% vs no AI</span>`; };
+  const qd = Math.round(r.q - b.q);
+  const K = [
+    ['Development time', dur(r.weeks), `${num(r.hours)} hours of work`, delta(r.hours, b.hours, true)],
+    ['Total cost', money(r.totalCost), p.countLabor ? 'including wages' : 'cash only, time unpaid', delta(r.totalCost, b.totalCost, true)],
+    ['Quality score', Math.round(r.q) + '/100', `100 = ${R.name}'s polish`, qd ? `<span class="d ${qd > 0 ? 'up' : 'down'}">${qd > 0 ? '+' : ''}${qd} pts vs no AI</span>` : '<span class="d">same as no AI</span>'],
+    [p.price ? 'Profit, model estimate' : 'Revenue', p.price ? money(r.profit) : 'Free', p.price ? `${money(r.rev.mid)} revenue, year 1` : 'released free', p.price ? `<span class="d ${r.profit >= 0 ? 'up' : 'down'}">${r.profit >= 0 ? 'profitable' : 'loss'}</span>` : '']
+  ];
+  $('kpis').innerHTML = K.map(([l, v, s, d]) => `<div class="k"><small>${l}</small><b>${v}</b><small>${s}</small>${d}</div>`).join('');
+  $('sticky').innerHTML = K.slice(0, 3).map(([l, v]) => `<span>${l}<b>${v}</b></span>`).join('');
+  $('reality').style.setProperty('--h', R.hue);
+  $('reality').innerHTML = `<b>Reality check:</b> ${R.name} (${R.teamTxt}) took ${R.time}. Your ${p.scope}% version would take <b>${dur(b.weeks)}</b> without AI and <b>${dur(r.weeks)}</b> with your AI setup, at ${p.hpw} h a week${p.team > 1 ? ' each' : ''}.`;
+
+  const mx = Math.max(...M.D.map(d => Math.max(r.rows[d].total, b.rows[d].total)), 1);
+  $('bars').innerHTML = M.D.map(d => {
+    const x = r.rows[d], w = v => (v / mx * 100).toFixed(2) + '%';
+    return `<div class="bar"><span>${M.names[d]}</span><div class="t">
+      <div class="seg" style="left:0;width:${w(x.human)};background:var(--hum)"></div>
+      <div class="seg" style="left:${w(x.human)};width:${w(x.ai)};background:var(--ai)"></div>
+      <div class="seg debt" style="left:${w(x.human + x.ai)};width:${w(x.debt)}"></div>
+      <div class="ghost" style="left:${w(b.rows[d].total)}" title="Without AI: ${num(b.rows[d].total)} h"></div></div>
+      <span class="v">${num(x.total)} h</span></div>`;
+  }).join('');
+
+  const top = Math.max(r.codeTokens, r.model.ctx) * 1.02;
+  $('meter').innerHTML = `<i class="${r.codeTokens > r.usable ? 'over' : ''}" style="width:${(r.codeTokens / top * 100).toFixed(1)}%"></i><s style="left:${(r.usable / top * 100).toFixed(1)}%"></s><s style="left:${(r.model.ctx / top * 100).toFixed(1)}%"></s>`;
+  $('meterNote').innerHTML = `About ${num(r.loc)} lines ≈ ${num(r.codeTokens / 1000)}k tokens of code. ${r.model.label} has a ${num(r.model.ctx / 1000)}k-token window${cite(r.model.src)}; the dashed lines mark the ~${num(r.usable / 1000)}k that works well for code, and the full window. ${r.codeTokens > r.usable ? 'Your code no longer fits, so the AI works from partial views and makes more mistakes.' : 'Your whole codebase fits, so the AI can see all of it at once.'}`;
+
+  const c = r.cost, rowsC = [
+    ['Wages', c.labor, ''], [`AI: ${r.plan.label.split(',')[0]}${p.plan === 'api' ? ' (' + r.model.label + ')' : ''}`, c.ai, r.plan.src + ',s3'], ['AI image and audio tools', c.media, ''], ['Assets and tools', c.assets, ''],
+    ['Store fees', c.store, M.platform[p.platform].feeSrc || ''], ['Servers, 12 months', c.servers, ''], ['Marketing', c.marketing, '']
+  ].filter(([, v]) => v > 0);
+  $('costT').innerHTML = rowsC.map(([l, v, s]) => `<tr><td>${l}${cite(s)}</td><td>${money(v)}</td></tr>`).join('') + `<tr class="tot"><td>Total</td><td>${money(r.totalCost)}</td></tr>`;
+
+  $('revT').innerHTML = p.price ? [
+    [`Typical Steam release${cite('s21')}`, `${num(M.TYPICAL_COPIES)} copies`, money(r.rev.typical)],
+    ['Model estimate', `${num(r.units)} copies`, money(r.rev.mid)],
+    [`${R.name}, real${cite(R.src.join(','))}`, R.sales, 'rare hit']
+  ].map(([l, u, v]) => `<tr><td>${l}<br><small style="color:var(--mute)">${u}</small></td><td>${v}</td></tr>`).join('') + `<tr><td colspan="2" style="text-align:left;white-space:normal;color:var(--mute);font-size:13px">Each copy nets ${money(r.netPerUnit)} after the store's 30% and tax and refunds. Break-even: ${isFinite(r.breakEven) ? num(r.breakEven) : '—'} copies.</td></tr>`
+    : `<tr><td>Released free, so no sales revenue. Set a price to see a forecast.</td><td></td></tr>`;
+
+  const w = warnings(p, r);
+  const saved = b.hours - r.hours;
+  if (saved > 0) w.unshift(['info', `AI saves about ${num(saved)} hours (${Math.round(saved / b.hours * 100)}%) compared with making this game by hand.`, 's4']);
+  else if (saved < 0) w.unshift(['bad', `With these settings AI makes the project ${num(-saved)} hours longer than making it by hand.`]);
+  $('warn').innerHTML = w.map(([k, t, s]) => `<li class="${k}">${t}${cite(s)}</li>`).join('');
+  try { localStorage.setItem('vibesim2', JSON.stringify(p)); } catch (e) {}
+}
+
+const A = [
+  ['Claude Opus / Sonnet / Haiku 5.5 price per M input/output tokens', '$4/$20, $2/$10, from $0.10/$0.50', 's1'],
+  ['GPT-5.5 price and context window', '$5/$30 per M tokens, 1.05M tokens', 's12'],
+  ['Claude 5.5 context window', '1M tokens', 's8'],
+  ['SWE-bench Pro: Opus 5.5 / Sonnet 5.5 / Haiku 5.5', '89.9% / 81.3% / 64.8%', 's9,s10,s11'],
+  ['Claude plans', 'Pro $20, Max $100 (5x), Ultra $200 (10x)', 's2'],
+  ['ChatGPT plans', 'Plus $20, Pro $100 (5x Plus at launch)', 's15,s23'],
+  ['AI usage cost', 'about $13 per developer per active day (enterprise average)', 's3'],
+  ['Median task-time saving with Claude', 'about 80%, excluding checking time', 's4'],
+  ['Expert vs novice recovery from AI trouble', '15% vs 4% verified success', 's5'],
+  ['Characters per token', 'about 4', 's14'],
+  ['Steam / Apple / Google fees', '$100 per game / $99 a year / $25 once', 's17,s19,s20'],
+  ['Typical 2025 Steam release', 'about half sold under 100 copies (third-party estimate)', 's21'],
+  ['Steam\'s revenue share', '30% (third-party)', 's22'],
+  ['Reference games: team, development time, sales', 'see the shelf', 'g1,g2,g3,g4,g5,g6,g7'],
+  ['Hours per week behind each reference game', 'shown under the shelf', 'A'],
+  ['AI hours per month covered by a $20 plan', '40 h', 'A'],
+  ['AI-assisted hours in an active day', '6 h', 'A'],
+  ['Share of the context window that works well for code', '25%', 'A'],
+  ['Lines of code per programming hour', '22', 'A'],
+  ['Characters per line of code', 'about 40, so about 10 tokens per line', 'A'],
+  ['Console developer fees', '$2,500', 'A'],
+  ['Online servers', '$80 a month for 12 months', 'A'],
+  ['AI image and audio tools', '$30 a month when used', 'A'],
+  ['Team coordination', 'each extra person lowers efficiency by about 8%', 'A'],
+  ['Sales effect of visible AI content', 'x0.85 when most art, audio and writing is AI-made', 'A'],
+  ['Tax and refunds', '15% of revenue', 'A'],
+  ['Time left when AI does design / art / audio / writing / testing', '35% / 20% / 20% / 30% / 70%', 'A'],
+  ['Quality of AI output vs a skilled human, per job', '50–90%', 'A'],
+  ['Sales curve: size, quality, price and marketing factors', 'see section 6', 'A']
+];
+$('assumT').innerHTML = '<tr><th>Number</th><th>Value</th><th>Source</th></tr>' + A.map(([l, v, s]) => `<tr><td>${l}</td><td>${v}</td><td>${s === 'A' ? '<span class="tag">Assumption</span>' : cite(s)}</td></tr>`).join('');
+$('srcL').innerHTML = SRC_IDS.map((k, i) => /^[sg]/.test(k) ? `<li value="${i + 1}" id="src-${i + 1}"><a href="${SOURCES[k][1]}" target="_blank" rel="noopener">${SOURCES[k][0]}</a></li>` : '').join('');
+
+$('ctl').addEventListener('input', e => { if (e.target.id === 'plan') fillModels($('plan').value); render(); });
+$('ctl').addEventListener('change', e => { if (e.target.id === 'plan') fillModels($('plan').value); render(); });
+$('ctl').addEventListener('submit', e => e.preventDefault());
+$('scope').addEventListener('input', render);
+$('shelf').addEventListener('click', e => { const c = e.target.closest('.cart'); if (c) pickRef(c.dataset.r); });
+$('aiPresets').addEventListener('click', e => { const n = e.target.dataset?.a; if (n) { for (const d of M.D) $('ai-' + d).value = AIP[n][d]; render(); } });
+$('copy').addEventListener('click', async () => {
+  if (!last) return;
+  const { p, r, b } = last;
+  const txt = [`Vibecoding Simulator: ${p.scope}% of ${r.R.name} (${M.genre[p.genre].label}, ${M.art[p.art].label}, ${M.platform[p.platform].label})`,
+    'AI share: ' + M.D.map(d => `${M.names[d]} ${p.ai[d]}%`).join(', ') + `; ${M.plans[p.plan].label}, ${r.model.label}`,
+    `Time: ${dur(r.weeks)} (${num(r.hours)} h) vs ${dur(b.weeks)} without AI`,
+    `Cost: ${money(r.totalCost)} vs ${money(b.totalCost)} without AI`,
+    `Quality: ${Math.round(r.q)}/100 vs ${Math.round(b.q)}/100 without AI`,
+    p.price ? `Year-1 sales estimate: ${num(r.units)} copies, ${money(r.rev.mid)}; profit ${money(r.profit)}` : 'Released free'].join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copied').textContent = 'Copied'; } catch (e) { $('copied').textContent = 'Copy blocked by the browser'; }
+  setTimeout(() => $('copied').textContent = '', 2000);
+});
+
+try { const s = JSON.parse(localStorage.getItem('vibesim2')); if (s && M.refs[s.ref] && M.models[s.model] && M.plans[s.plan] && s.ai) state = { ...DEF, ...s }; } catch (e) {}
+setForm(state); render();
+}
+</script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const IDS = Object.keys(SOURCES);
+const num = k => IDS.indexOf(k) + 1;
+const cite = ids => ids.split(',').map(i => { const n = num(i.trim()); return n ? `<sup><a href="#isrc-${n}">${n}</a></sup>` : ''; }).join('');
+document.querySelectorAll('a[href^="#isrc-X-"]').forEach(a => { const n = num(a.getAttribute('href').slice(8)); a.href = '#isrc-' + n; a.textContent = n; });
+
+let cat = 'indie', year = 2030;
+try { const v = JSON.parse(localStorage.getItem('vibesim-ind')); if (v && IND.cats[v.cat]) { cat = v.cat; year = v.year; } } catch (e) {}
+$('catSeg').innerHTML = Object.entries(IND.cats).map(([k, c]) => `<button type="button" data-c="${k}">${c.label}</button>`).join('');
+const ch = $('vchart');
+ch.innerHTML = [100, 75, 50, 25, 0].map(v => `<span class="ax" style="bottom:calc(${v}% - ${(v * 0.24).toFixed(2)}px)">${v}%</span>`).join('') +
+  IND.jobs.map(j => `<div class="vcol"><div class="vtrack"><div class="vfill" id="vf-${j}"></div><div class="vrng" id="vr-${j}"></div><span class="vval" id="vv-${j}" style="bottom:0">0%</span></div></div>`).join('');
+$('vlabels').innerHTML = IND.jobs.map(j => `<span>${IND.jobNames[j]}</span>`).join('');
+
+function draw(grow) {
+  const c = IND.cats[cat], r = industry(cat, year);
+  $('yOut').textContent = year; $('year').value = year;
+  document.querySelectorAll('#catSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === cat));
+  $('catSub').innerHTML = `${c.sub ? c.label + ': ' + c.sub + '. ' : ''}Starting point: ${c.anchorTxt}${cite(c.src)}.`;
+  $('catName').textContent = c.label === 'AAA' ? 'AAA' : c.label.toLowerCase();
+  $('catWhy').textContent = c.why;
+  $('catFacts').innerHTML = c.facts.map(([t, s]) => `<div>${t}${cite(s)}</div>`).join('');
+  $('kOverall').textContent = Math.round(r.overall) + '%';
+  $('kRange').textContent = `range ${Math.round(Math.min(r.low.overall, r.high.overall))}–${Math.round(Math.max(r.low.overall, r.high.overall))}%`;
+  $('kHuman').textContent = Math.round(r.humanVs2025 * 100) + '%';
+  IND.jobs.forEach((j, i) => {
+    const f = $('vf-' + j), v = $('vv-' + j), g = $('vr-' + j), h = r.shares[j].toFixed(1) + '%';
+    const lo = Math.min(r.low.shares[j], r.high.shares[j]), hi = Math.max(r.low.shares[j], r.high.shares[j]);
+    v.textContent = Math.round(r.shares[j]) + '%';
+    g.style.bottom = lo.toFixed(1) + '%'; g.style.height = Math.max(0.6, hi - lo).toFixed(1) + '%';
+    if (grow) {
+      for (const e of [f, v, g]) e.style.transition = 'none';
+      f.style.height = '0'; v.style.bottom = '0'; g.style.opacity = '0';
+      f.offsetHeight;
+      for (const e of [f, v, g]) { e.style.transition = ''; e.style.transitionDelay = (i * 70) + 'ms'; }
+      g.style.transitionDelay = (i * 70 + 600) + 'ms';
+    } else for (const e of [f, v, g]) e.style.transitionDelay = '0ms';
+    requestAnimationFrame(() => { f.style.height = h; v.style.bottom = `calc(${Math.max(hi, r.shares[j]).toFixed(1)}% + 4px)`; g.style.opacity = '1'; });
+  });
+  spark();
+  try { localStorage.setItem('vibesim-ind', JSON.stringify({ cat, year })); } catch (e) {}
+}
+const sp = $('spark');
+function spark() {
+  const W = sp.clientWidth, H = sp.clientHeight; if (!W) return;
+  const c = IND.cats[cat], T = IND.fits[c.track];
+  $('sparkT').textContent = `Adoption: ${T.name}, 2023–2050`;
+  const x0 = 2023.5, l = 30, rr = 12, t = 10, b = 22, X = y => l + (y - x0) / (2050.5 - x0) * (W - l - rr), Y = v => t + (1 - v / 100) * (H - t - b);
+  const ad = (y, fit) => { const F = T[fit], m = c.at + Math.log(F.K / Math.min(F.K * 0.98, c.anchor) - 1) / F.r; return F.K / (1 + Math.exp(-F.r * (y - m))); };
+  const ys = []; for (let y = x0; y <= 2050.5; y += 0.25) ys.push(y);
+  const path = fit => ys.map((y, i) => (i ? 'L' : 'M') + X(y).toFixed(1) + ' ' + Y(ad(y, fit)).toFixed(1)).join('');
+  const band = ys.map((y, i) => (i ? 'L' : 'M') + X(y).toFixed(1) + ' ' + Y(Math.max(ad(y, 'low'), ad(y, 'high'))).toFixed(1)).join('') + ys.slice().reverse().map(y => 'L' + X(y).toFixed(1) + ' ' + Y(Math.min(ad(y, 'low'), ad(y, 'high'))).toFixed(1)).join('') + 'Z';
+  // measured points are for the whole track; the category curve is shifted to its own anchor
+  const pts = (c.track === 'gdc' ? T.pts : T.pts).map(([px, py]) => `<circle cx="${X(px)}" cy="${Y(py)}" r="3.5" fill="var(--ink)"/>`).join('') + `<circle cx="${X(c.at)}" cy="${Y(c.anchor)}" r="4.5" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  sp.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${[0, 50, 100].map(v => `<line x1="${l}" x2="${W - rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v}%</text>`).join('')}
+    <path d="${band}" fill="color-mix(in srgb, var(--ai) 18%, transparent)"/><path d="${path('mid')}" fill="none" stroke="var(--ai)" stroke-width="2.5"/>
+    ${pts}<line x1="${X(year + 0.5)}" x2="${X(year + 0.5)}" y1="${t}" y2="${H - b}" stroke="var(--ink)" stroke-dasharray="3 3"/>
+    <text x="${l}" y="${H - 6}" font-size="11" fill="currentColor" opacity=".6">2024</text><text x="${W - rr}" y="${H - 6}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">2050</text></svg>`;
+}
+const sro = new ResizeObserver(spark); sro.observe(sp);
+
+$('catSeg').addEventListener('click', e => { const k = e.target.dataset?.c; if (k) { cat = k; draw(true); } });
+$('year').addEventListener('input', () => { year = +$('year').value; draw(false); });
+$('year').addEventListener('change', () => { year = +$('year').value; draw(true); });
+$('yPrev').addEventListener('click', () => { if (year > 2025) { year--; draw(true); } });
+$('yNext').addEventListener('click', () => { if (year < 2050) { year++; draw(true); } });
+
+$('fitT').innerHTML = '<tr><th>Curve</th><th>Data points</th><th>Fits: ceiling, growth rate, error</th><th>Source</th></tr>' +
+  Object.values(IND.fits).map(F => `<tr><td>${F.name}</td><td>${F.pts.map(([x, y]) => `${y}% (${x.toFixed(1)})`).join(', ')}</td><td>${['low', 'mid', 'high'].map(k => `${k}: ${F[k].K}%, ${F[k].r}/yr, ±${F[k].rmse}`).join('<br>')}</td><td>${cite(F.src)}</td></tr>`).join('') +
+  Object.values(IND.cats).map(c => `<tr><td>${c.label} starting point</td><td>${c.anchor}% (${c.at})</td><td>uses the ${IND.fits[c.track].name.toLowerCase()} curve</td><td>${cite(c.src)}</td></tr>`).join('');
+$('reachT').innerHTML = '<tr><th>Job</th><th>Share of AI users using it for this job</th><th>Evidence</th><th>Source</th></tr>' +
+  IND.jobs.map(j => { const [v, s, t] = IND.reach[j]; return `<tr><td>${IND.jobNames[j]}</td><td>${Math.round(v * 100)}%</td><td>${t.replace(/\s*\[i12\]/, '')}</td><td>${cite(s)}</td></tr>`; }).join('') +
+  `<tr><td>All jobs</td><td>80%</td><td>Time AI takes over on a task where it is used</td><td>${cite('s4')}</td></tr><tr><td>Job weights</td><td>see simulator</td><td>How much each job counts toward the total</td><td><span class="tag">Assumption</span></td></tr>`;
+const indIds = ['i5', 'i13', 'i19', 'i14', 'i15', 'i1', 'i18', 'i3', 'i4', 'i16', 'i12', 's4', 'i10', 'i11', 'i6', 'i17', 'i8'];
+$('indSrc').innerHTML = indIds.map(k => { const n = num(k); return `<li value="${n}" id="isrc-${n}"><a href="${SOURCES[k][1]}" target="_blank" rel="noopener">${SOURCES[k][0]}</a></li>`; }).join('');
+
+let shownInd = false;
+function route() {
+  const h = location.hash, ind = h === '#industry' || h.startsWith('#isrc-');
+  $('view-sim').hidden = ind; $('view-ind').hidden = !ind;
+  document.querySelectorAll('.side a').forEach(a => a.setAttribute('aria-current', (a.dataset.v === 'ind') === ind ? 'page' : 'false'));
+  if (h === '#industry') { draw(true); window.scrollTo(0, 0); }
+  else if (ind && !shownInd) draw(false);
+  if (ind) shownInd = true;
+  const el = h.length > 1 && h !== '#industry' && h !== '#simulator' ? document.getElementById(h.slice(1)) : null;
+  if (el) el.scrollIntoView(); else if (h === '#simulator') window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
